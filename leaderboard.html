@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hall of Spies — Spy vs Spy</title>
+<meta name="description" content="The longest win streaks in Spy vs Spy: The Corridor.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .hall { max-width: 640px; margin: 0 auto; }
+  .hall-title { font-family: var(--font-heading); font-weight: 400; font-size: 46px; line-height: 1.05; letter-spacing: -.02em; margin: 30px 0 8px; }
+  @media (min-width: 720px) { .hall-title { font-size: 64px; } }
+  .hall-sub { color: var(--color-neutral-700); font-style: italic; margin: 0 0 28px; font-size: 14px; }
+  .board { width: 100%; border-collapse: collapse; }
+  .board th { font-family: var(--font-heading); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--color-neutral-600); font-weight: 500; padding: 0 12px 10px; text-align: left; border-bottom: 1px solid var(--color-divider); }
+  .board th.num, .board td.num { text-align: right; }
+  .board td { padding: 14px 12px; border-bottom: 1px solid var(--color-divider); font-size: 17px; }
+  .board td.rank { width: 56px; font-family: var(--font-heading); font-size: 22px; color: var(--color-neutral-500); }
+  .board td.name { word-break: break-word; }
+  .board td.num { font-family: var(--font-body); font-weight: 500; font-size: 22px; }
+  .board tr.top td.rank { color: var(--color-accent-700); }
+  .board tr.first td { background: var(--color-accent-100); }
+  .board tr.first td.name { font-family: var(--font-heading); font-size: 24px; font-weight: 600; }
+  .board tr.me td.rank { box-shadow: inset 3px 0 0 var(--color-accent-600); }
+  .hall-msg { padding: 28px 12px; text-align: center; color: var(--color-neutral-700); font-style: italic; }
+  .hall-actions { display: flex; gap: 10px; margin-top: 26px; flex-wrap: wrap; }
+  .hall-actions a { border: 1px solid var(--color-divider); border-radius: var(--radius-md); padding: 9px 16px; font-family: var(--font-heading); font-weight: 500; font-size: 15px; color: var(--color-text); }
+  .hall-actions a.primary { border-color: var(--color-accent); background: var(--color-accent-100); color: var(--color-accent-700); }
+  .hall-actions a:hover { background: color-mix(in srgb, var(--color-text) 6%, transparent); }
+  .fine { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--color-divider); font-size: 12px; color: var(--color-neutral-600); line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap hall">
+  <header class="masthead">
+    <div class="eyebrow">Spy vs Spy · The Corridor</div>
+    <div class="subeyebrow">Top ten · longest win streaks</div>
+  </header>
+
+  <h1 class="hall-title">Hall of Spies</h1>
+  <p class="hall-sub">Most wins in a row against the house spy.</p>
+
+  <table class="board" aria-live="polite">
+    <thead><tr><th>#</th><th>Spy</th><th class="num">Streak</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="3" class="hall-msg">Reading the dossiers…</td></tr></tbody>
+  </table>
+
+  <div class="hall-actions">
+    <a class="primary" href="index.html">Play a match</a>
+    <a href="#" id="refresh">Refresh</a>
+  </div>
+
+  <div class="fine">Scores are entered by players on their own devices, so treat the board as a game of honour.</div>
+</div>
+
+<script src="leaderboard.js"></script>
+<script>
+  const rows = document.getElementById("rows");
+  const params = new URLSearchParams(location.search);
+  const me = (params.get("me") || "").toLowerCase();
+
+  function message(text) {
+    rows.innerHTML = "";
+    const tr = document.createElement("tr"), td = document.createElement("td");
+    td.colSpan = 3; td.className = "hall-msg"; td.textContent = text;
+    tr.appendChild(td); rows.appendChild(tr);
+  }
+
+  async function load() {
+    try {
+      const scores = await Leaderboard.getTop();
+      if (!scores.length) return message("No one has a streak yet. Be the first.");
+      rows.innerHTML = "";
+      for (const s of scores) {
+        const tr = document.createElement("tr");
+        if (s.rank <= 3) tr.classList.add("top");
+        if (s.rank === 1) tr.classList.add("first");
+        if (me && s.name.toLowerCase() === me) tr.classList.add("me");
+        const cells = [["rank tnum", s.rank], ["name", s.name], ["num tnum", s.streak]];
+        for (const [cls, text] of cells) {
+          const td = document.createElement("td");
+          td.className = cls; td.textContent = text; tr.appendChild(td);
+        }
+        rows.appendChild(tr);
+      }
+    } catch (e) {
+      message("The board is out of reach right now. Try again shortly.");
+    }
+  }
+  document.getElementById("refresh").addEventListener("click", (e) => { e.preventDefault(); load(); });
+  load();
+</script>
+</body>
+</html>

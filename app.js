@@ -98,7 +98,11 @@ class Game {
     if (f.hp <= this.hpMax() * 0.35 && !f.hidden && f.exposed === 0 && Math.random() < 0.55) return { k: "hide" };
     if (d <= 1 && Math.random() < 0.72) return { k: "blade", target: guess };
     if (!f.windup && f.ammo > 0 && f.exposed === 0 && d <= 3 && d >= 1 && Math.random() < 0.34) return { k: "pistol", target: guess };
-    if ((f.trap === null || f.trap !== f.room) && d >= 2 && f.exposed === 0 && Math.random() < 0.2) return { k: "trap" };
+    if (d >= 2 && f.exposed === 0 && Math.random() < 0.2) {
+      // Lay the wire one room toward where he thinks you are.
+      const tTarget = Math.max(0, Math.min(N - 1, f.room + (guess > f.room ? 1 : -1)));
+      if (f.trap !== tTarget) return { k: "trap", target: tTarget };
+    }
     if (!knows && Math.random() < 0.3) return { k: "listen" };
     if (d === 0 && !f.hidden && f.exposed === 0 && Math.random() < 0.5) return { k: "hide" };
     if (d > 1) return { k: "move", dir: guess > f.room ? 1 : -1 };
@@ -162,11 +166,12 @@ class Game {
     }
 
     if (act.k === "trap") {
-      s.you.trap = s.you.room;
+      s.you.trap = act.target;
+      s.you.trapNew = true;
       this._ev.push({ fx: "trapset" });
-      entries.push({ t: "You string a tripwire across room " + ROMAN[s.you.room] + " and step back from it.", tone: "quiet" });
+      entries.push({ t: "You string a tripwire across room " + ROMAN[act.target] + (act.target === s.you.room ? " and step back from it." : ", one room over. It will be live next round."), tone: "quiet" });
     }
-    if (foeAct.k === "trap") s.foe.trap = s.foe.room;
+    if (foeAct.k === "trap") { s.foe.trap = foeAct.target; s.foe.trapNew = true; }
 
     if (act.k === "listen") {
       this._ev.push({ fx: "listen" });
@@ -183,20 +188,21 @@ class Game {
     if (foeAct.k === "listen" && Math.abs(s.you.room - s.foe.room) <= 2) s.foeSeenYou = s.you.room;
 
     // Traps spring on whoever ends the round standing in the enemy's trapped room.
-    if (s.foe.trap !== null && s.you.room === s.foe.trap) {
+    if (s.foe.trap !== null && !s.foe.trapNew && s.you.room === s.foe.trap) {
       s.you.hp -= TRAP_DMG; s.you.hidden = false; s.you.exposed = Math.max(s.you.exposed, 1);
       s.foe.dealt = (s.foe.dealt || 0) + TRAP_DMG;
       this._ev.push({ fx: "trapsnap", room: s.you.room, onYou: true });
       entries.push({ t: "A wire catches your ankle in room " + ROMAN[s.you.room] + " — " + TRAP_DMG + " wounds, and you are seen.", tone: "hit" });
       s.foe.trap = null;
     }
-    if (s.you.trap !== null && s.foe.room === s.you.trap) {
+    if (s.you.trap !== null && !s.you.trapNew && s.foe.room === s.you.trap) {
       s.foe.hp -= TRAP_DMG; s.foe.hidden = false; s.foe.exposed = Math.max(s.foe.exposed, 1);
       s.you.dealt = (s.you.dealt || 0) + TRAP_DMG;
       this._ev.push({ fx: "trapsnap", room: s.you.trap });
       entries.push({ t: "Your tripwire in room " + ROMAN[s.you.trap] + " snaps — a cry, " + TRAP_DMG + " wounds, and he is in the open.", tone: "hit" });
       s.you.trap = null;
     }
+    s.you.trapNew = false; s.foe.trapNew = false;
     if (s.foeTrapSeen !== null && s.foe.trap !== s.foeTrapSeen) s.foeTrapSeen = null;
 
     if (this.visible(s)) s.seenFoe = s.foe.room;
@@ -311,6 +317,69 @@ function playEvents(events, roomEls) {
 // ---------------------------------------------------------------------------
 // Rendering
 
+const Streak = (() => {
+  const read = (k) => { try { return parseInt(localStorage.getItem(k), 10) || 0; } catch (e) { return 0; } };
+  const write = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) {} };
+  let streak = read("svs-streak"), best = read("svs-best");
+  return {
+    get streak() { return streak; },
+    get best() { return best; },
+    win() { streak += 1; best = Math.max(best, streak); write("svs-streak", streak); write("svs-best", best); },
+    end() { const ended = streak; streak = 0; write("svs-streak", 0); return ended; },
+  };
+})();
+
+function savedName() { try { return localStorage.getItem("svs-name") || ""; } catch (e) { return ""; } }
+
+// Name-entry dialog for posting a streak to the Hall of Spies.
+function openPostDialog(streak, headline) {
+  if (document.getElementById("post-dialog")) return;
+  const back = document.createElement("div");
+  back.id = "post-dialog"; back.className = "dialog-backdrop";
+  back.innerHTML = '<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pd-title">' +
+    '<div class="dialog-title" id="pd-title"></div>' +
+    '<div class="dialog-body">Enter a name for the Hall of Spies. Up to 16 characters.</div>' +
+    '<input class="input" id="pd-name" maxlength="16" autocomplete="nickname" placeholder="Your name">' +
+    '<div class="dialog-msg" id="pd-msg" role="status"></div>' +
+    '<div class="dialog-actions"><button class="btn btn-secondary" id="pd-skip">Not now</button><button class="btn selected" id="pd-go">Post streak</button></div></div>';
+  document.body.appendChild(back);
+  back.querySelector("#pd-title").textContent = headline || ("Win streak: " + streak);
+  const input = back.querySelector("#pd-name"), msg = back.querySelector("#pd-msg"), go = back.querySelector("#pd-go");
+  input.value = savedName(); input.focus();
+  const close = () => back.remove();
+  back.querySelector("#pd-skip").addEventListener("click", close);
+  back.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); if (e.key === "Enter") go.click(); });
+  go.addEventListener("click", async () => {
+    const name = input.value.trim();
+    if (!name) { msg.textContent = "Please enter a name."; return; }
+    go.disabled = true; msg.textContent = "Posting…";
+    try {
+      const r = await Leaderboard.submit(name, streak);
+      try { localStorage.setItem("svs-name", name); } catch (e) {}
+      msg.innerHTML = "";
+      const a = document.createElement("a");
+      a.href = "leaderboard.html?me=" + encodeURIComponent(name); a.textContent = "See the Hall of Spies";
+      msg.append("You are #" + r.rank + " with a best of " + r.best + ". ", a, ".");
+      go.style.display = "none"; back.querySelector("#pd-skip").textContent = "Close";
+    } catch (e) {
+      msg.textContent = e.message === "Failed to fetch" ? "The Hall of Spies is out of reach right now." : e.message;
+      go.disabled = false;
+    }
+  });
+}
+
+// Called once when a match ends: update the streak, and offer to post a finished run.
+async function recordResult(s) {
+  const won = s.foe.hp <= 0 && s.you.hp > 0;
+  if (won) { Streak.win(); return; }
+  const ended = Streak.end();
+  if (ended < 1) return;
+  try {
+    const scores = await Leaderboard.getTop();
+    if (Leaderboard.qualifies(scores, ended)) openPostDialog(ended, "Your streak ended at " + ended + " — a top-ten run");
+  } catch (e) { /* board unavailable: skip silently */ }
+}
+
 const game = new Game(CONFIG);
 
 const els = {
@@ -325,6 +394,9 @@ const els = {
   prompt: document.getElementById("prompt"),
   actions: document.getElementById("actions"),
   log: document.getElementById("log"),
+  streak: document.getElementById("streak"),
+  best: document.getElementById("best"),
+  postStreak: document.getElementById("postStreak"),
 };
 
 function render() {
@@ -352,7 +424,7 @@ function render() {
   const roomEls = [];
   const slides = [];
   for (let i = 0; i < N; i++) {
-    const inRange = tgt === "blade" ? Math.abs(i - s.you.room) <= 1 : tgt === "pistol" ? true : false;
+    const inRange = (tgt === "blade" || tgt === "trap") ? Math.abs(i - s.you.room) <= 1 : tgt === "pistol" ? true : false;
     const active = !!tgt && inRange && !s.over;
     const marks = [];
     if (s.you.windup && s.you.windup.target === i) marks.push("your pistol");
@@ -417,11 +489,18 @@ function render() {
   prevRooms = { you: s.you.room, foe: s.foe.room, foeVisible };
   if (s.events && s.events.length) { playEvents(s.events, roomEls); s.events = []; }
 
+  // streak display + one-time result recording
+  if (s.over && !s.counted) { s.counted = true; recordResult(s); }
+  els.streak.textContent = Streak.streak;
+  els.best.textContent = Streak.best;
+  els.postStreak.style.display = Streak.streak >= 1 ? "" : "none";
+
   // prompt
   const d = Math.abs(s.you.room - s.foe.room);
   let prompt;
   if (s.over) prompt = s.over;
   else if (tgt === "blade") prompt = "Name the room you cut into — adjacent rooms only.";
+  else if (tgt === "trap") prompt = "Name the room you will wire — yours or one beside it. It goes live next round.";
   else if (tgt === "pistol") prompt = "Name the room you will fire into. The shot lands at the end of next round.";
   else if (foeVisible) prompt = "He is in the open, " + (d === 0 ? "in your room" : d + (d === 1 ? " room" : " rooms") + " off") + ".";
   else prompt = "He is hidden. Last seen in room " + ROMAN[s.seenFoe] + ".";
@@ -435,7 +514,7 @@ function render() {
     { key: "hide", label: "Hide", note: s.you.exposed > 0 ? "too exposed" : "vanish", disabled: !!s.over || s.you.exposed > 0 || s.you.hidden, onClick: () => game.commit({ k: "hide" }) },
     { key: "blade", label: "Blade", note: "2 wounds · 1 room", disabled: !!s.over, selected: tgt === "blade", onClick: () => game.setTargeting("blade") },
     { key: "pistol", label: "Pistol", note: s.you.windup ? "already levelled" : s.you.ammo > 0 ? "5 wounds · delayed" : "empty — hide to reload", disabled: !!s.over || !!s.you.windup || s.you.ammo <= 0, selected: tgt === "pistol", onClick: () => game.setTargeting("pistol") },
-    { key: "trap", label: "Trap", note: s.you.trap === s.you.room ? "already set here" : "3 wounds · unseen", disabled: !!s.over || s.you.trap === s.you.room, onClick: () => game.commit({ k: "trap" }) },
+    { key: "trap", label: "Trap", note: "3 wounds · 1 room · unseen", disabled: !!s.over, selected: tgt === "trap", onClick: () => game.setTargeting("trap") },
     { key: "listen", label: "Listen", note: "spend the round", disabled: !!s.over, onClick: () => game.commit({ k: "listen" }) },
   ];
   for (const a of actionDefs) {
@@ -486,4 +565,5 @@ function render() {
   }
 }
 
+els.postStreak.addEventListener("click", () => openPostDialog(Streak.streak, "Post your streak of " + Streak.streak));
 render();

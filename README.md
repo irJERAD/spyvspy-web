@@ -38,8 +38,12 @@ Or drag-and-drop this folder at app.netlify.com/drop. `netlify.toml` already poi
 
 ## Traps
 
-Spend a round to string a tripwire in your room (one live trap each, hidden from the other side). If the enemy ends a round in a trapped room it springs for 3 wounds and exposes him. Listen within two rooms reveals his trap. `TRAP_DMG` is set at the top of `app.js`.
+Spend a round to string a tripwire in your room or one beside it (one live trap each, hidden from the other side). A trap goes live the round after you set it. If the enemy ends a round in a trapped room it springs for 3 wounds and exposes him. Listen within two rooms reveals his trap. `TRAP_DMG` is set at the top of `app.js`.
 
 ## Tuning
 
 Balance knobs live at the top of `app.js` in `CONFIG`: `startingHealth` (10), `pistolDelay` (1 round), `pistolAmmo` (3), `luckJitter` (8 points). These match the defaults from the design doc's exposed tweaks.
+
+## Win streak and Hall of Spies
+
+The game counts wins in a row (saved in the browser; a loss or draw resets it). A finished run that makes the top ten prompts for a name, and a "Post streak" link lets you post a live streak. See `LEADERBOARD-SETUP.md` for the one-time Upstash Redis setup on Vercel.

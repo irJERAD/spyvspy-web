@@ -223,3 +223,17 @@ a:hover { color: var(--color-accent-800); border-bottom-color: var(--color-accen
 .fx-shake { animation: shake .4s ease-in-out; }
 .btn-sound { margin-left: 0; }
 @media (prefers-reduced-motion: reduce) { .fx-trap, .fx-hit, .fx-miss, .fx-shake { animation: none; } }
+
+/* streak + dialog */
+.streak-box { margin-top: 8px; font-size: 11px; color: var(--color-neutral-600); text-align: center; line-height: 1.4; }
+.streak-box b { color: var(--color-accent-700); font-weight: 600; }
+.streak-post { margin-top: 6px; font: inherit; font-size: 11px; color: var(--color-accent-700); background: none; border: 0; border-bottom: 1px solid var(--color-accent-300); padding: 0; cursor: pointer; }
+.dialog-backdrop { position: fixed; inset: 0; display: grid; place-items: center; padding: 18px; background: color-mix(in srgb, var(--color-neutral-900) 50%, transparent); z-index: 10; }
+.dialog { width: min(420px, 100%); display: flex; flex-direction: column; gap: 13px; padding: 20px; border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-md); border: 1px solid var(--color-divider); }
+.dialog-title { font-family: var(--font-heading); font-weight: 600; font-size: 22px; line-height: 1.2; }
+.dialog-body { font-size: 14px; color: var(--color-neutral-700); }
+.dialog .input { width: 100%; min-height: 38px; padding: 6px 10px; font: inherit; font-size: 15px; color: var(--color-text); background: var(--color-bg); border: 1px solid var(--color-divider); border-radius: var(--radius-md); }
+.dialog .input:focus-visible { border-color: var(--color-accent); outline: none; }
+.dialog-msg { min-height: 20px; font-size: 13px; font-style: italic; color: var(--color-accent-700); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.dialog-actions .btn { flex-direction: row; min-width: 0; }

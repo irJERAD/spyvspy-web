@@ -17,7 +17,7 @@
 
   <header class="masthead">
     <div class="eyebrow">Spy vs Spy · The Corridor</div>
-    <div class="subeyebrow">A hidden-information duel · five rooms · one file</div>
+    <div class="subeyebrow">A hidden-information duel · <a href="leaderboard.html">Hall of Spies</a></div>
   </header>
 
   <h1 class="title">Two spies,<br>five rooms.</h1>
@@ -40,6 +40,8 @@
         <div class="round-label">Round</div>
         <div id="round" class="tnum round-figure">1</div>
         <div class="round-of">of 20</div>
+        <div class="streak-box">Streak <b id="streak" class="tnum">0</b> · Best <b id="best" class="tnum">0</b></div>
+        <button id="postStreak" class="streak-post" style="display:none">Post streak</button>
       </div>
 
       <div class="status-cell status-cell-right">
@@ -96,7 +98,7 @@
     </div>
     <div class="rule-col rule-col-mid" style="border-left:none">
       <div class="section-label">Trap — the tripwire</div>
-      <div class="rule-text">Spend a round stringing a wire across your room. If he ends any round standing there, it springs: three wounds, and he is seen. You keep one trap at a time; setting another moves it. He cannot see yours, and you cannot see his unless you Listen close enough.</div>
+      <div class="rule-text">Spend a round stringing a wire across your room or one beside it. It goes live the next round. If he ends any round standing there, it springs: three wounds, and he is seen. You keep one trap at a time; setting another moves it. He cannot see yours, and you cannot see his unless you Listen close enough.</div>
     </div>
     <div class="rule-col">
       <div class="section-label">Listen — the tell</div>
@@ -108,6 +110,7 @@
 
 </div>
 
+<script src="leaderboard.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
